@@ -47,6 +47,81 @@ This document aims to capture some of that "found knowledge" - the insights that
 
 ---
 
+## Things No One Told You
+
+A quick-reference list of small discoveries that aren't obvious from the documentation:
+
+**Reading `tar_make()` output:**
+```
+→ 17417 targets ■■■■■■■■■■■■■■■■■■■■■■■ [1m 50.7s, 260+, 12738-]
+```
+- `17417 targets` = total targets in pipeline
+- `260+` = targets built/completed this run
+- `12738-` = targets skipped (already up-to-date)
+- Remaining: `17417 - 260 - 12738 = 4419` still queued/in progress
+- The numbers accumulate as the run progresses
+
+**Quick debugging commands:**
+```r
+tar_errored()              # List failed targets
+tar_meta(fields = error)   # See error messages
+tar_load_everything()      # Load all completed targets into environment
+```
+
+**`tar_workspace()` - the debugging game-changer:**
+```r
+# When a target fails, load its exact upstream state:
+tar_workspace(failed_target)
+
+# Now you're in the target's environment with all dependencies loaded
+# Step through the code, inspect objects, find the bug
+# This alone is worth knowing about!
+```
+
+To enable it, set in `_targets.R`:
+```r
+tar_option_set(workspace_on_error = TRUE)
+```
+
+**Invalidation helpers:**
+```r
+tar_invalidate(target_name)        # Force single target to rerun
+tar_invalidate(starts_with("scl")) # Pattern matching works
+tar_delete(target_name)            # Remove from store entirely
+```
+
+**Inspecting branches:**
+```r
+tar_read(my_target, branches = 1)  # Read just first branch
+tar_branch_names(my_target)        # See all branch names
+tar_branches(my_target)            # Branch metadata
+```
+
+**The `_targets/` directory:**
+```
+_targets/
+├── meta/
+│   └── meta         # SQLite database - pipeline state lives here
+├── objects/         # Serialized target outputs
+├── scratch/         # Temporary files during execution  
+└── user/            # Your custom storage (tar_path_target())
+```
+
+**Environment variables that help:**
+```r
+Sys.setenv(TAR_PROJECT = "path/to/_targets.R")  # Run from anywhere
+Sys.setenv(TAR_MAKE_REPORTER = "verbose")       # More output
+```
+
+**Common gotchas:**
+- `format = "file"` requires *local* paths - `/vsis3/` won't work
+- `repository = "aws"` was deprecated - use `format = "qs", repository = "aws"`
+- `tar_option_get()` shows current settings
+- Branch order matches `tar_group()` order (1:n guarantee)
+- `tar_destroy()` deletes everything - there's no undo
+
+---
+
 # Part I: targets Fundamentals
 
 ## The Format/Repository Split
